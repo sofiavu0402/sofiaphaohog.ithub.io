@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nhịp Đập Vũ Trụ</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #020208;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        /* Lớp phủ màn hình tối sầm như hố đen */
+        #darkness-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0);
+            z-index: 10;
+            pointer-events: none;
+            transition: background 5s ease-in-out;
+        }
+
+        /* Canvas vẽ nền ngân hà và sao băng */
+        canvas {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+        }
+        #bg-canvas { z-index: 1; }
+        #fw-canvas { z-index: 100; display: none; pointer-events: none; }
+
+        /* Cây nến tinh vân lơ lửng */
+        .candle-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 5;
+            animation: float 4s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .candle-body {
+            width: 35px; height: 150px;
+            /* Màu sắc vũ trụ huyền ảo */
+            background: linear-gradient(90deg, #1f1c2c 0%, #928dab 50%, #1f1c2c 100%);
+            border-radius: 6px;
+            box-shadow: 0 0 20px rgba(146, 141, 171, 0.3);
+        }
+
+        .wick { width: 3px; height: 15px; background-color: #000; }
+
+        .flame {
+            width: 22px; height: 45px;
+            background: radial-gradient(circle at 50% 80%, #ffffff 0%, #00ffff 40%, #7f00ff 80%, rgba(0,0,0,0) 100%);
+            border-radius: 50% 50% 35% 35%;
+            filter: drop-shadow(0 0 25px #00ffff);
+            animation: flicker 0.1s infinite alternate;
+            transform-origin: bottom center;
+            transition: transform 5s ease-in, opacity 5s ease-in;
+        }
+
+        @keyframes flicker {
+            0% { transform: scaleX(0.9) rotate(-1deg); }
+            100% { transform: scaleX(1.1) rotate(1deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <div id="darkness-overlay"></div>
+
+    <div class="candle-container">
+        <div id="candle-flame" class="flame"></div>
+        <div class="wick"></div>
+        <div class="candle-body"></div>
+    </div>
+
+    <canvas id="fw-canvas"></canvas>
+
+    <script>
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const fwCanvas = document.getElementById('fw-canvas');
+        const fwCtx = fwCanvas.getContext('2d');
+        const overlay = document.getElementById('darkness-overlay');
+        const flame = document.getElementById('candle-flame');
+
+        let started = false;
+        let stars = [];
+        let fireworks = [];
+
+        function resize() {
+            bgCanvas.width = fwCanvas.width = window.innerWidth;
+            bgCanvas.height = fwCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Khởi tạo 150 ngôi sao lấp lánh ban đầu
+        for (let i = 0; i < 150; i++) {
+            stars.push({
+                x: Math.random() * bgCanvas.width,
+                y: Math.random() * bgCanvas.height,
+                size: Math.random() * 1.5,
+                alpha: Math.random(),
+                speed: Math.random() * 0.02 + 0.005
+            });
+        }
+
+        // Vòng lặp vẽ nền sao vũ trụ quay chậm
+        function drawBackground() {
+            bgCtx.fillStyle = '#020208';
+            bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+            
+            bgCtx.fillStyle = '#fff';
+            stars.forEach(s => {
+                s.alpha += s.speed;
+                if (s.alpha > 1 || s.alpha < 0) s.speed = -s.speed;
+                bgCtx.globalAlpha = Math.abs(s.alpha);
+                bgCtx.beginPath();
+                bgCtx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                bgCtx.fill();
+            });
+            bgCtx.globalAlpha = 1;
+            requestAnimationFrame(drawBackground);
+        }
+        drawBackground();
+
+        // Khi người dùng bấm kích hoạt
+        document.body.addEventListener('click', () => {
+            if (started) return;
+            started = true;
+
+            // 1. Tắt lửa, sập tối toàn bộ không gian ngân hà trong 5 giây
+            overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.98)';
+            flame.style.transform = 'scale(0)';
+            flame.style.opacity = '0';
+            stars.forEach(s => s.speed = -0.2); // Làm các vì sao vụt tắt theo
+
+            // 2. Chờ 5 giây nến tắt + 2 giây im lặng tuyệt đối = 7 giây nổ Big Bang
+            setTimeout(() => {
+                startBigBang();
+            }, 7000);
+        });
+
+        function startBigBang() {
+            fwCanvas.style.display = 'block';
+            overlay.style.background = 'transparent'; // Trả lại không gian rực rỡ
+            
+            // Tạo các vụ nổ Big Bang liên tục
+            setInterval(() => {
+                createBigBangExplosion(
+                    Math.random() * fwCanvas.width, 
+                    Math.random() * (fwCanvas.height * 0.5) + 100
+                );
+            }, 600);
+
+            animateFireworks();
+        }
+
+        function createBigBangExplosion(x, y) {
+            // Hệ màu tinh vân Nebula siêu đẹp (Hồng lam, xanh tím, bạc)
+            const colors = ['#00f0ff', '#ff007f', '#7000ff', '#ffffff', '#3300ff'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+
+            for (let i = 0; i < 100; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 7 + 2;
+                fireworks.push({
+                    x: x, y: y,
+                    angle: angle,
+                    speed: speed,
+                    friction: 0.98,
+                    // Lực hấp dẫn vũ trụ siêu nhẹ giúp hạt pháo bay ngang tạo thành sao băng
+                    gravityX: Math.cos(angle) * 0.05 + (Math.random() - 0.5) * 0.1, 
+                    gravityY: Math.sin(angle) * 0.02,
+                    alpha: 1,
+                    decay: Math.random() * 0.012 + 0.006,
+                    color: color,
+                    length: Math.random() * 15 + 5 // Độ dài đuôi sao băng
+                });
+            }
+        }
+
+        function animateFireworks() {
+            fwCtx.fillStyle = 'rgba(2, 2, 8, 0.12)'; // Hiệu ứng đuôi quét không gian
+            fwCtx.fillRect(0, 0, fwCanvas.width, fwCanvas.height);
+
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                let p = fireworks[i];
+                p.speed *= p.friction;
+                
+                // Hạt di chuyển chéo tạo vệt như sao băng rơi
+                let prevX = p.x;
+                let prevY = p.y;
+                
+                p.x += Math.cos(p.angle) * p.speed + p.gravityX * 5;
+                p.y += Math.sin(p.angle) * p.speed + p.gravityY * 5;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    fireworks.splice(i, 1);
+                    continue;
+                }
+
+                // Vẽ vệt sáng sao băng kéo dài
+                fwCtx.save();
+                fwCtx.globalAlpha = p.alpha;
+                fwCtx.strokeStyle = p.color;
+                fwCtx.lineWidth = 1.5;
+                fwCtx.beginPath();
+                fwCtx.moveTo(prevX, prevY);
+                fwCtx.lineTo(p.x - Math.cos(p.angle) * p.length, p.y - Math.sin(p.angle) * p.length);
+                fwCtx.stroke();
+                fwCtx.restore();
+            }
+            requestAnimationFrame(animateFireworks);
+        }
+    </script>
+</body>
+</html>
